@@ -72,9 +72,16 @@ export const DashboardPage: React.FC = () => {
     };
   });
   const maxMinutes = Math.max(
+    1,
     progress.settings.dailyMinutesTarget,
     ...last7Days.map((d) => d.minutes)
   );
+
+  const hasAnyRecordedActivity =
+    Object.keys(progress.dailyActivity).length > 0 ||
+    Object.keys(progress.srsCards).length > 0 ||
+    progress.quizAttempts.length > 0 ||
+    progress.completedLessonIds.length > 0;
 
   return (
     <div className="space-y-8">
@@ -148,8 +155,15 @@ export const DashboardPage: React.FC = () => {
                     <span className="text-base font-bold text-slate-900 dark:text-white">
                       {item.level}
                     </span>
-                    {!unlocked && (
-                      <Lock className="w-4 h-4 text-slate-400 shrink-0" aria-label="Verrouillé" />
+                    {unlocked ? (
+                      <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                        Débloqué
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Verrouillé</span>
+                      </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
@@ -340,7 +354,7 @@ export const DashboardPage: React.FC = () => {
         </section>
       </div>
 
-      {progress.quizAttempts.length === 0 && progress.completedLessonIds.length === 0 && (
+      {!hasAnyRecordedActivity && (
         <EmptyState
           title="Votre journal d’apprentissage est prêt"
           description="Toutes vos statistiques ci-dessus sont calculées en temps réel à partir de votre stockage local IndexedDB (Dexie). Commencez votre première leçon ou personnalisez vos objectifs dans les paramètres."

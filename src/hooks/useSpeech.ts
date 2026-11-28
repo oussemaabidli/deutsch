@@ -58,6 +58,7 @@ export function useSpeech() {
 
   const speak = useCallback(
     (text: string, customRate?: 0.6 | 0.8 | 1): boolean => {
+      if (!text.trim()) return false;
       setLastError(null);
       const voice = findGermanVoice();
       if (!voice || typeof window === 'undefined' || !('speechSynthesis' in window)) {

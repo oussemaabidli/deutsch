@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCircle2, Download, Moon, Sun, Trash2, Upload } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { getLocalDateKey } from '../engine/xp/config';
+
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB limit
 
 export const SettingsPage: React.FC = () => {
   const progress = useAppStore((s) => s.progress);
@@ -10,30 +12,82 @@ export const SettingsPage: React.FC = () => {
   const exportProgressJson = useAppStore((s) => s.exportProgressJson);
   const importProgressJson = useAppStore((s) => s.importProgressJson);
   const resetAllProgress = useAppStore((s) => s.resetAllProgress);
+  const clearError = useAppStore((s) => s.clearError);
 
   const [userName, setUserName] = useState(progress.settings.userName);
   const [learningGoal, setLearningGoal] = useState(progress.settings.learningGoal);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
   const [confirmResetInput, setConfirmResetInput] = useState('');
   const [showResetBox, setShowResetBox] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setUserName(progress.settings.userName);
+    setLearningGoal(progress.settings.learningGoal);
+  }, [progress.settings.userName, progress.settings.learningGoal]);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashStatus = (msg: string) => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setStatusMessage(msg);
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatusMessage(null);
+      statusTimerRef.current = null;
+    }, 3000);
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setNameError(null);
+    setGoalError(null);
+
+    const trimmedName = userName.trim();
+    const trimmedGoal = learningGoal.trim();
+
+    let hasFieldError = false;
+    if (trimmedName.length < 2 || trimmedName.length > 50) {
+      setNameError('Le prénom ou pseudo doit contenir entre 2 et 50 caractères.');
+      hasFieldError = true;
+    }
+    if (trimmedGoal.length < 3 || trimmedGoal.length > 140) {
+      setGoalError('L’objectif doit contenir entre 3 et 140 caractères.');
+      hasFieldError = true;
+    }
+
+    if (hasFieldError) {
+      setStatusMessage(null);
+      return;
+    }
+
     await updateSettings({
-      userName: userName.trim() || 'Apprenant',
-      learningGoal: learningGoal.trim() || 'Atteindre le niveau B2',
+      userName: trimmedName,
+      learningGoal: trimmedGoal,
     });
-    setStatusMessage('Profil et objectifs enregistrés.');
-    window.setTimeout(() => setStatusMessage(null), 3000);
+    setUserName(trimmedName);
+    setLearningGoal(trimmedGoal);
+    flashStatus('Profil et objectifs enregistrés.');
   };
 
   const handleToggleNotifications = async () => {
     setErrorMessage(null);
     if (progress.settings.notificationsEnabled) {
       await updateSettings({ notificationsEnabled: false });
+      flashStatus('Rappels navigateur désactivés.');
       return;
     }
 
@@ -42,10 +96,17 @@ export const SettingsPage: React.FC = () => {
       return;
     }
 
+    if (window.Notification.permission === 'denied') {
+      setErrorMessage(
+        'Les notifications sont bloquées par votre navigateur. Autorisez-les dans les réglages du site pour les activer.'
+      );
+      return;
+    }
+
     const permission = await window.Notification.requestPermission();
     if (permission === 'granted') {
       await updateSettings({ notificationsEnabled: true });
-      setStatusMessage('Notifications navigateur autorisées.');
+      flashStatus('Notifications navigateur autorisées.');
     } else {
       await updateSettings({ notificationsEnabled: false });
       setErrorMessage('Permission de notification refusée par le navigateur.');
@@ -61,17 +122,32 @@ export const SettingsPage: React.FC = () => {
     a.download = `deutsch-master-${getLocalDateKey()}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    flashStatus('Sauvegarde JSON téléchargée.');
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setErrorMessage(null);
+    clearError();
+
+    if (file.size === 0) {
+      setErrorMessage('Le fichier sélectionné est vide.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      setErrorMessage('Le fichier dépasse la taille maximale autorisée (2 Mo).');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     try {
       const text = await file.text();
       await importProgressJson(text);
-      setStatusMessage('Sauvegarde importée avec succès.');
+      flashStatus('Sauvegarde importée avec succès.');
     } catch (err) {
+      clearError();
       setErrorMessage(
         err instanceof Error ? err.message : 'Impossible d’importer ce fichier JSON.'
       );
@@ -81,6 +157,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleConfirmReset = async () => {
+    setErrorMessage(null);
     if (confirmResetInput.trim().toUpperCase() !== 'EFFACER') {
       setErrorMessage('Veuillez saisir exactement « EFFACER » pour confirmer.');
       return;
@@ -88,9 +165,9 @@ export const SettingsPage: React.FC = () => {
     await resetAllProgress();
     setConfirmResetInput('');
     setShowResetBox(false);
-    setUserName('Apprenant');
-    setLearningGoal('Atteindre le niveau B2 pour étudier ou travailler en Allemagne');
-    setStatusMessage('Toutes vos données locales ont été réinitialisées.');
+    setNameError(null);
+    setGoalError(null);
+    flashStatus('Toutes vos données locales ont été réinitialisées.');
   };
 
   return (
@@ -126,6 +203,7 @@ export const SettingsPage: React.FC = () => {
       {/* Profile Form */}
       <form
         onSubmit={(e) => void handleSaveProfile(e)}
+        noValidate
         className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5"
       >
         <h2 className="text-base font-bold text-slate-900 dark:text-white">Profil & Objectifs</h2>
@@ -137,10 +215,25 @@ export const SettingsPage: React.FC = () => {
           <input
             id="settings-name"
             type="text"
+            maxLength={50}
             value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? 'settings-name-error' : undefined}
+            onChange={(e) => {
+              setUserName(e.target.value);
+              if (nameError) setNameError(null);
+            }}
+            className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              nameError
+                ? 'border-red-500 dark:border-red-500'
+                : 'border-slate-200 dark:border-slate-700'
+            }`}
           />
+          {nameError && (
+            <p id="settings-name-error" role="alert" className="text-xs text-red-600 dark:text-red-400">
+              {nameError}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -150,10 +243,25 @@ export const SettingsPage: React.FC = () => {
           <input
             id="settings-goal"
             type="text"
+            maxLength={140}
             value={learningGoal}
-            onChange={(e) => setLearningGoal(e.target.value)}
-            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+            aria-invalid={Boolean(goalError)}
+            aria-describedby={goalError ? 'settings-goal-error' : undefined}
+            onChange={(e) => {
+              setLearningGoal(e.target.value);
+              if (goalError) setGoalError(null);
+            }}
+            className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              goalError
+                ? 'border-red-500 dark:border-red-500'
+                : 'border-slate-200 dark:border-slate-700'
+            }`}
           />
+          {goalError && (
+            <p id="settings-goal-error" role="alert" className="text-xs text-red-600 dark:text-red-400">
+              {goalError}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -210,7 +318,7 @@ export const SettingsPage: React.FC = () => {
 
         <button
           type="submit"
-          className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+          className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600"
         >
           Enregistrer le profil
         </button>
@@ -228,7 +336,7 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void toggleTheme()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             {progress.settings.theme === 'dark' ? (
               <>
@@ -274,10 +382,10 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleToggleNotifications()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <Bell className="w-4 h-4" aria-hidden="true" />
-            <span>{progress.settings.notificationsEnabled ? 'Activés' : 'Activer'}</span>
+            <span>{progress.settings.notificationsEnabled ? 'Désactiver' : 'Activer'}</span>
           </button>
         </div>
       </section>
@@ -292,19 +400,19 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span>Exporter JSON</span>
           </button>
 
-          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer focus-within:outline-2 focus-within:outline-blue-600">
             <Upload className="w-4 h-4" aria-hidden="true" />
             <span>Importer JSON</span>
             <input
               ref={fileInputRef}
               type="file"
-              accept="application/json"
+              accept="application/json,.json"
               onChange={(e) => void handleImportFile(e)}
               className="sr-only"
             />
@@ -313,7 +421,7 @@ export const SettingsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowResetBox((v) => !v)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 dark:border-red-900 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 dark:border-red-900 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 focus-visible:outline-2 focus-visible:outline-red-600"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
             <span>Réinitialiser</span>
