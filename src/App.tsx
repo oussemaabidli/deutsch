@@ -8,11 +8,32 @@ import { LoadingState } from './components/StatePrimitives';
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
+const CurriculumPage = lazy(() =>
+  import('./pages/CurriculumPage').then((m) => ({ default: m.CurriculumPage }))
+);
+const LessonPlayerPage = lazy(() =>
+  import('./pages/LessonPlayerPage').then((m) => ({ default: m.LessonPlayerPage }))
+);
+const QuizCenterPage = lazy(() =>
+  import('./pages/QuizCenterPage').then((m) => ({ default: m.QuizCenterPage }))
+);
+const VocabularyPage = lazy(() =>
+  import('./pages/VocabularyPage').then((m) => ({ default: m.VocabularyPage }))
+);
+const StudioPage = lazy(() =>
+  import('./pages/StudioPage').then((m) => ({ default: m.StudioPage }))
+);
+const RevisionPage = lazy(() =>
+  import('./pages/RevisionPage').then((m) => ({ default: m.RevisionPage }))
+);
+const ExamsPage = lazy(() =>
+  import('./pages/ExamsPage').then((m) => ({ default: m.ExamsPage }))
+);
+const AchievementsPage = lazy(() =>
+  import('./pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage }))
+);
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
-);
-const PhasePlaceholderPage = lazy(() =>
-  import('./pages/PhasePlaceholderPage').then((m) => ({ default: m.PhasePlaceholderPage }))
 );
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
@@ -52,86 +73,14 @@ export default function App() {
           <Routes>
             <Route element={<AppShell />}>
               <Route path="/" element={<DashboardPage />} />
-              <Route
-                path="/parcours"
-                element={
-                  <PhasePlaceholderPage
-                    title="Parcours CECRL (A0 → B2)"
-                    description="Leçons structurées Vague 1 (A0 + A1 Modules 1–3) et feuille de route des vagues suivantes."
-                    phaseLabel="Phase 2 · Contenu & Lecteur de leçons"
-                  />
-                }
-              />
-              <Route
-                path="/lecon/:lessonId"
-                element={
-                  <PhasePlaceholderPage
-                    title="Espace Leçon"
-                    description="Lecteur de leçon en 6 étapes (Introduction, Explication + Derja, Vocabulaire, Résumé, Pratique, Quiz final)."
-                    phaseLabel="Phase 2 · Lecteur de leçons"
-                  />
-                }
-              />
-              <Route
-                path="/quiz"
-                element={
-                  <PhasePlaceholderPage
-                    title="Quiz & Évaluations"
-                    description="6 modes d’évaluation avec correction grammaticale immédiate et variantes acceptées."
-                    phaseLabel="Phase 3 · Moteur de quiz"
-                  />
-                }
-              />
-              <Route
-                path="/vocabulaire"
-                element={
-                  <PhasePlaceholderPage
-                    title="Vocabulaire & Répétition Espacée (SRS)"
-                    description="15 catégories thématiques et révision SM-2 quotidienne."
-                    phaseLabel="Phase 4 · Vocabulaire & SRS"
-                  />
-                }
-              />
-              <Route
-                path="/ecoute-lecture"
-                element={
-                  <PhasePlaceholderPage
-                    title="Écoute, Lecture & Rédaction"
-                    description="Dialogues audio, dictées, textes gradués et grille d’auto-évaluation."
-                    phaseLabel="Phase 4 · Compétences linguistiques"
-                  />
-                }
-              />
-              <Route
-                path="/revision"
-                element={
-                  <PhasePlaceholderPage
-                    title="Centre de révision"
-                    description="Quiz ciblés (60% points faibles, 30% inédits, 10% maîtrisés)."
-                    phaseLabel="Phase 4 · Révision intelligente"
-                  />
-                }
-              />
-              <Route
-                path="/examens"
-                element={
-                  <PhasePlaceholderPage
-                    title="Simulateur d’examens blancs"
-                    description="Entraînement original inspiré du CECRL (Lesen, Hören, Schreiben, Sprechen)."
-                    phaseLabel="Phase 5 · Simulateur d’examens"
-                  />
-                }
-              />
-              <Route
-                path="/succes"
-                element={
-                  <PhasePlaceholderPage
-                    title="Succès, Série & XP"
-                    description="Badges, défis hebdomadaires et calendrier d’étude."
-                    phaseLabel="Phase 5 · Gamification & Statistiques"
-                  />
-                }
-              />
+              <Route path="/parcours" element={<CurriculumPage />} />
+              <Route path="/lecon/:lessonId" element={<LessonPlayerPage />} />
+              <Route path="/quiz" element={<QuizCenterPage />} />
+              <Route path="/vocabulaire" element={<VocabularyPage />} />
+              <Route path="/ecoute-lecture" element={<StudioPage />} />
+              <Route path="/revision" element={<RevisionPage />} />
+              <Route path="/examens" element={<ExamsPage />} />
+              <Route path="/succes" element={<AchievementsPage />} />
               <Route path="/parametres" element={<SettingsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

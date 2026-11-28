@@ -12,19 +12,10 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { getLocalDateKey, getUserLevelInfo } from '../engine/xp/config';
 import type { CEFRLevel } from '../types/domain';
+import { ALL_LESSONS, CEFR_LEVEL_META, getLessonsByLevel } from '../content';
 import { EmptyState } from '../components/StatePrimitives';
 
-const ROADMAP_LEVELS: {
-  level: CEFRLevel;
-  subtitleFr: string;
-  waveLabel: string;
-}[] = [
-  { level: 'A0', subtitleFr: 'Alphabet & bases', waveLabel: 'Vague 1' },
-  { level: 'A1', subtitleFr: 'Débutant (M1–M3)', waveLabel: 'Vague 1' },
-  { level: 'A2', subtitleFr: 'Élémentaire', waveLabel: 'Bientôt disponible' },
-  { level: 'B1', subtitleFr: 'Intermédiaire', waveLabel: 'Bientôt disponible' },
-  { level: 'B2', subtitleFr: 'Indépendant', waveLabel: 'Bientôt disponible' },
-];
+const CEFR_LEVELS: CEFRLevel[] = ['A0', 'A1', 'A2', 'B1', 'B2'];
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -128,21 +119,26 @@ export const DashboardPage: React.FC = () => {
               Feuille de route CECRL (A0 → B2)
             </h2>
             <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {progress.completedLessonIds.length} leçon(s) validée(s) · Couverture Vague 1 : A0 + A1 (M1–M3)
+              {progress.completedLessonIds.length} / {ALL_LESSONS.length} leçon(s) validée(s)
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {ROADMAP_LEVELS.map((item) => {
-              const unlocked = progress.unlockedLevels.includes(item.level);
-              const isCurrent = item.level === highestUnlocked;
+            {CEFR_LEVELS.map((level) => {
+              const unlocked = progress.unlockedLevels.includes(level);
+              const isCurrent = level === highestUnlocked;
+              const levelLessons = getLessonsByLevel(level);
+              const doneInLevel = levelLessons.filter((l) =>
+                progress.completedLessonIds.includes(l.id)
+              ).length;
+              const meta = CEFR_LEVEL_META[level];
               return (
                 <button
-                  key={item.level}
+                  key={level}
                   type="button"
                   onClick={() => navigate('/parcours')}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-                    item.level === 'B2' ? 'col-span-2 sm:col-span-1' : ''
+                    level === 'B2' ? 'col-span-2 sm:col-span-1' : ''
                   } ${
                     isCurrent
                       ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/30'
@@ -153,7 +149,7 @@ export const DashboardPage: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-base font-bold text-slate-900 dark:text-white">
-                      {item.level}
+                      {level}
                     </span>
                     {unlocked ? (
                       <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
@@ -166,11 +162,11 @@ export const DashboardPage: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                    {item.subtitleFr}
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-1">
+                    {meta.subtitleFr}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-500 mt-2">
-                    {item.waveLabel}
+                  <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-2">
+                    {doneInLevel} / {levelLessons.length} leçons
                   </p>
                 </button>
               );
